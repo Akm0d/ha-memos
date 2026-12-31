@@ -36,6 +36,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def forward(self):
         parsed = urlsplit(self.path)
+        if parsed.path == "/":
+            # Home Assistant hosts the app in a same-origin iframe.
+            body = (f'<html><body><iframe title="Memos" src="{PREFIX}/" '
+                    'sandbox="allow-same-origin allow-scripts allow-forms allow-popups" '
+                    'style="width:100%;height:95vh;border:0"></iframe></body></html>').encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if parsed.path != PREFIX and not parsed.path.startswith(PREFIX + "/"):
             self.send_error(404)
             return
@@ -48,7 +59,7 @@ class Handler(BaseHTTPRequestHandler):
             key: value for key, value in self.headers.items()
             if key.lower() not in ("host", "connection", "content-length", "transfer-encoding")
         }
-        headers["X-Ingress-Path"] = PREFIX + "/"
+        headers["X-Ingress-Path"] = PREFIX
 
         connection = HTTPConnection("127.0.0.1", 8099, timeout=15)
         try:

@@ -36,7 +36,8 @@ asset="$(grep -oE 'src="./assets/[^"]+\.js"' "$html" | head -n1 | cut -d '"' -f2
 curl -fsS --max-time 8 "http://127.0.0.1:5230/$asset" -o /dev/null
 
 # MCP remains available on the standalone listener; unrelated paths use the UI router.
-[[ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:5230/mcpevil)" == "404" ]]
+curl -fsS --max-time 8 http://127.0.0.1:5230/mcpevil -o "$html"
+grep -Fq 'window.__MEMOS_INGRESS_BASE__=""' "$html"
 mcp_result="$(mktemp)"
 mcp_init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"memos-addon-ci","version":"1.0.0"}}}'
 curl -fsS --max-time 10 \

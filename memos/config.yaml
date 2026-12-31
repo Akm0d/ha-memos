@@ -1,6 +1,6 @@
 name: "Memos"
 description: "Open-source, self-hosted note-taking tool built for quick capture. Markdown-native, lightweight, and fully yours."
-version: "26.11.0-5"
+version: "26.11.3-1"
 slug: "memos"
 url: "https://github.com/Akm0d/ha-memos"
 arch:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -28,8 +29,6 @@ class IngressAndAPIConfigurationTest(unittest.TestCase):
         docker = (ADDON / "Dockerfile").read_text(encoding="utf-8")
         gateway = (ADDON / "ingress" / "main.go").read_text(encoding="utf-8")
         patch = (ADDON / "patch-web.mjs").read_text(encoding="utf-8")
-        self.assertIn("FROM neosmemo/memos:26.11.0", docker)
-        self.assertIn("ARG MEMOS_WEB_TAG=26.11.0", docker)
         self.assertIn("pnpm exec vite build --mode release --base=./", docker)
         self.assertIn("127.0.0.1", gateway)
         self.assertIn("isSupervisor(r.RemoteAddr)", gateway)
@@ -41,5 +40,8 @@ class IngressAndAPIConfigurationTest(unittest.TestCase):
 
     def test_revision_and_immutable_upstream_image(self):
         manifest = CONFIG.read_text(encoding="utf-8")
-        self.assertIn('version: "26.11.0-5"', manifest)
-        self.assertIn("FROM neosmemo/memos:26.11.0", (ADDON / "Dockerfile").read_text())
+        docker = (ADDON / "Dockerfile").read_text(encoding="utf-8")
+        tags = re.findall(r"(?m)^FROM neosmemo/memos:(v?\d+\.\d+\.\d+)$", docker)
+        self.assertEqual(len(tags), 1, "runtime must be pinned to a stable image")
+        self.assertIn(f"ARG MEMOS_WEB_TAG={tags[0]}\n", docker)
+        self.assertRegex(manifest, rf'(?m)^version: "{re.escape(tags[0].removeprefix("v"))}-[1-9]\d*"$')

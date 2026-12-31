@@ -1,7 +1,7 @@
 # Rebuild the frontend from the exact upstream release so React Router,
 # Connect RPC, attachments, and SSE can use Home Assistant's ingress prefix.
 FROM node:24-alpine AS frontend
-ARG MEMOS_WEB_TAG=26.11.0
+ARG MEMOS_WEB_TAG=26.11.3
 RUN apk add --no-cache curl tar && npm install --global pnpm@11.0.1
 RUN set -eux; \
     mkdir -p /src; \
@@ -25,7 +25,7 @@ COPY ingress/main.go main.go
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /out/ha-memos-gateway main.go
 
 # Keep the unmodified official Memos binary and database migrations.
-FROM neosmemo/memos:26.11.0
+FROM neosmemo/memos:26.11.3
 RUN apk add --no-cache python3
 COPY --from=frontend /src/server/frontend/dist /opt/memos-web
 COPY --from=gateway /out/ha-memos-gateway /usr/local/bin/ha-memos-gateway

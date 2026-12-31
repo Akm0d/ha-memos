@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.11.3-1
+
+- Updated upstream Memos container to stable release 26.11.3.
+- Repair release-independent metadata checks and routing tests for the
+  standalone web/API/MCP listener, so future releases can be validated.
+- Exercise native Home Assistant ingress in a same-origin iframe, including
+  nested routes and requests staying under the ingress prefix.
+
 ## 26.11.0-5
 
 - Serve standalone web UI and OAuth callbacks alongside API/MCP on port 5230;

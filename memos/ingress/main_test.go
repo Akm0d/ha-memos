@@ -23,16 +23,12 @@ func TestIngressPrefixIsStrictlyValidated(t *testing.T) {
  }
 }
 
-func TestOnlyMachineRoutesAccessibleOnHostPort(t *testing.T) {
+func TestMachineRoutesAreDistinguishedFromUI(t *testing.T) {
  for _, p := range []string{"/mcp", "/api", "/api/v1/memos", "/memos.api.v1.MemoService/ListMemos", "/file/attachments/abc", "/healthz"} {
   if !isAPIRoute(p) { t.Errorf("should allow API route %q", p) }
  }
  for _, p := range []string{"/", "/index.html", "/assets/index.js", "/auth", "/setting", "/apiary", "/files", "/mcp/", "/mcpevil", "/mcp/tools"} {
-  if isAPIRoute(p) { t.Errorf("should block UI route %q", p) }
-  req := httptest.NewRequest(http.MethodGet, p, nil)
-  w := httptest.NewRecorder()
-  apiOnlyHandler().ServeHTTP(w, req)
-  if w.Code != http.StatusNotFound { t.Errorf("%q: expected 404, got %d", p, w.Code) }
+  if isAPIRoute(p) { t.Errorf("should not proxy UI route %q", p) }
  }
 }
 

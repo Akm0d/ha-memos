@@ -34,7 +34,7 @@ class IngressAndAPIConfigurationTest(unittest.TestCase):
         self.assertIn("isSupervisor(r.RemoteAddr)", gateway)
         self.assertIn("isAPIRoute(r.URL.Path)", gateway)
         self.assertIn("func standaloneHandler() http.Handler", gateway)
-        self.assertIn('serveWeb(w, r, "")', gateway)
+        self.assertIn('serveWeb(w, r, "",false)', gateway)
         self.assertIn("createBrowserRouter(routeConfig", patch)
         self.assertIn("baseUrl: window.location.origin,", patch)
 

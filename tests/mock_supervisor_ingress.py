@@ -60,6 +60,14 @@ class Handler(BaseHTTPRequestHandler):
             if key.lower() not in ("host", "connection", "content-length", "transfer-encoding")
         }
         headers["X-Ingress-Path"] = PREFIX
+        # CI mock only: replace any client-asserted identity exactly as
+        # Supervisor does. Two browser contexts simulate distinct HA users.
+        headers = {k: v for k, v in headers.items() if k.lower() != "x-remote-user-id"}
+        headers["X-Remote-User-Id"] = (
+            "fedcba9876543210fedcba9876543210"
+            if "ci_user=bob" in self.headers.get("Cookie", "")
+            else "0123456789abcdef0123456789abcdef"
+        )
 
         connection = HTTPConnection("127.0.0.1", 8099, timeout=15)
         try:

@@ -1,6 +1,6 @@
 name: "Memos"
 description: "Open-source, self-hosted note-taking tool built for quick capture. Markdown-native, lightweight, and fully yours."
-version: "26.11.3-1"
+version: "26.11.3-2"
 slug: "memos"
 url: "https://github.com/Akm0d/ha-memos"
 arch:
@@ -13,10 +13,12 @@ ports_description:
 map:
   - data:rw
 options:
+  ha_identity: false
   admin_password_version: 1
   access_mode: unmanaged
   allow_registration: unmanaged
 schema:
+  ha_identity: bool
   admin_username: "str?"
   admin_password: "password?"
   admin_password_version: "int(1,)"
@@ -28,6 +30,7 @@ ingress_port: 8099
 ingress_stream: true
 panel_icon: "mdi:notebook-outline"
 panel_title: "Memos"
+panel_admin: false
 startup: application
 init: false
 host_network: false

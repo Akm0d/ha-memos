@@ -54,7 +54,7 @@ func isAPIRoute(p string) bool {
   p == "/healthz"
 }
 
-func newBackendProxy(prefix string) http.Handler {
+func newBackendProxy(prefix string) *httputil.ReverseProxy {
  target, err := url.Parse(backendURL)
  if err != nil { panic(err) }
  proxy := httputil.NewSingleHostReverseProxy(target)
@@ -66,6 +66,7 @@ func newBackendProxy(prefix string) http.Handler {
   request.Header.Del("X-Remote-User-Id")
   request.Header.Del("X-Remote-User-Name")
   request.Header.Del("X-Remote-User-Display-Name")
+  request.Header.Del("X-Remote-User-Groups")
  }
  if prefix != "" {
   proxy.ModifyResponse = func(response *http.Response) error {
@@ -92,13 +93,13 @@ func newBackendProxy(prefix string) http.Handler {
 
 // Relative Vite assets, basename-aware Router and Connect client remove the
 // need to rewrite minified JS. Only the HTML needs a dynamic ingress prefix.
-func ingressHTML(prefix string) ([]byte, error) {
+func ingressHTML(prefix string, identity bool) ([]byte, error) {
  body, err := os.ReadFile(webRoot + "/index.html")
  if err != nil { return nil, err }
  js, err := json.Marshal(prefix)
  if err != nil { return nil, err }
  bootstrap := "<base href=\"" + html.EscapeString(prefix+"/") + "\">" +
-  "<script>window.__MEMOS_INGRESS_BASE__=" + string(js) + ";</script>"
+  "<script>window.__MEMOS_INGRESS_BASE__=" + string(js) + ";window.__MEMOS_HA_IDENTITY__=" + fmt.Sprint(identity) + ";</script>"
  rewritten := strings.ReplaceAll(string(body), "href=\"/", "href=\""+prefix+"/")
  rewritten = strings.ReplaceAll(rewritten, "src=\"/", "src=\""+prefix+"/")
  if !strings.Contains(rewritten, "<head>") {
@@ -107,7 +108,7 @@ func ingressHTML(prefix string) ([]byte, error) {
  return []byte(strings.Replace(rewritten, "<head>", "<head>"+bootstrap, 1)), nil
 }
 
-func serveWeb(w http.ResponseWriter, r *http.Request, prefix string) {
+func serveWeb(w http.ResponseWriter, r *http.Request, prefix string, identity bool) {
  clean := path.Clean("/" + r.URL.Path)
  info, err := os.Stat(webRoot + clean)
  if err == nil && !info.IsDir() && clean != "/index.html" {
@@ -118,7 +119,7 @@ func serveWeb(w http.ResponseWriter, r *http.Request, prefix string) {
   http.NotFound(w, r)
   return
  }
- body, err := ingressHTML(prefix)
+ body, err := ingressHTML(prefix, identity)
  if err != nil {
   log.Printf("Failed to render ingress index: %v", err)
   http.Error(w, "Memos UI unavailable", http.StatusInternalServerError)
@@ -131,7 +132,7 @@ func serveWeb(w http.ResponseWriter, r *http.Request, prefix string) {
  _, _ = w.Write(body)
 }
 
-func ingressHandler() http.Handler {
+func ingressHandler(links *identityLinks) http.Handler {
  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
   if !isSupervisor(r.RemoteAddr) {
    http.Error(w, "Home Assistant ingress only", http.StatusForbidden)
@@ -147,11 +148,43 @@ func ingressHandler() http.Handler {
    r.URL.Path = strings.TrimPrefix(r.URL.Path, prefix)
    r.URL.RawPath = ""
   }
+  if links != nil {
+   id := verifiedHAID(r)
+   if id == "" { http.Error(w, "Verified Home Assistant identity required", http.StatusForbidden); return }
+   // Native ingress is same-origin. Fail closed for cross-site writes.
+   if unsafeMethod(r.Method) && r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+    http.Error(w, "Same-origin request required", http.StatusForbidden); return
+   }
+   if r.URL.Path == accountRoute { links.account(w,r,prefix,id); return }
+   link, ok := links.get(id)
+   if !ok {
+    if isAPIRoute(r.URL.Path) || unsafeMethod(r.Method) {http.Error(w,"Link your Memos account first",http.StatusForbidden); return}
+    http.Redirect(w,r,prefix+accountRoute,http.StatusSeeOther);return
+   }
+   if isAPIRoute(r.URL.Path) {
+    if sessionRoute(r.URL.Path) {http.Error(w,"Session managed by Home Assistant",http.StatusForbidden);return}
+    linkedRequest(r,link)
+    proxy := newBackendProxy(prefix)
+    previous := proxy.ModifyResponse
+    proxy.ModifyResponse = func(response *http.Response) error {
+     if previous != nil {if err:=previous(response);err!=nil{return err}}
+     response.Header.Set("Cache-Control","no-store")
+     response.Header.Del("Set-Cookie")
+     return nil
+    }
+    proxy.ServeHTTP(w,r);return
+   }
+   // On new document loads, verify the server-side token is still active.
+   if path.Ext(r.URL.Path)=="" || r.URL.Path=="/index.html" {
+    if _,err:=links.owner(link.Token);err!=nil {http.Redirect(w,r,prefix+accountRoute,http.StatusSeeOther);return}
+   }
+   serveWeb(w,r,prefix,true);return
+  }
   if isAPIRoute(r.URL.Path) {
    newBackendProxy(prefix).ServeHTTP(w, r)
    return
   }
-  serveWeb(w, r, prefix)
+  serveWeb(w, r, prefix,false)
  })
 }
 
@@ -162,7 +195,7 @@ func standaloneHandler() http.Handler {
    proxy.ServeHTTP(w, r)
    return
   }
-  serveWeb(w, r, "")
+  serveWeb(w, r, "",false)
  })
 }
 
@@ -181,6 +214,8 @@ func startServer(ctx context.Context, server *http.Server, failures chan<- error
 func run() error {
  ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
  defer stop()
+ links, err := loadIdentityMode()
+ if err != nil {return fmt.Errorf("load HA identity configuration: %w",err)}
  memos := exec.Command("/usr/local/memos/memos",
   "--data", "/data", "--addr", "127.0.0.1", "--port", "5231",
   "--config-dir", "/etc/memos/config")
@@ -188,7 +223,7 @@ func run() error {
  if err := memos.Start(); err != nil {
   return fmt.Errorf("start upstream Memos: %w", err)
  }
- ingress := &http.Server{Addr: "0.0.0.0:8099", Handler: ingressHandler(), ReadHeaderTimeout: 15*time.Second}
+ ingress := &http.Server{Addr: "0.0.0.0:8099", Handler: ingressHandler(links), ReadHeaderTimeout: 15*time.Second}
  api := &http.Server{Addr: "0.0.0.0:5230", Handler: standaloneHandler(), ReadHeaderTimeout: 15*time.Second}
  failed := make(chan error, 2)
  exited := make(chan error, 1)

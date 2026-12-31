@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.11.3-2
+
+- Add opt-in native HA identity with one-time linking to existing Memos accounts.
+- Preserve standalone authentication, API/MCP and existing account permissions.
+
 ## 26.11.3-1
 
 - Updated upstream Memos container to stable release 26.11.3.

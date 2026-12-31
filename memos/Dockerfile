@@ -21,8 +21,8 @@ FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS gateway
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src
-COPY ingress/main.go main.go
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /out/ha-memos-gateway main.go
+COPY ingress/main.go ingress/identity.go ./
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /out/ha-memos-gateway main.go identity.go
 
 # Keep the unmodified official Memos binary and database migrations.
 FROM neosmemo/memos:26.11.3

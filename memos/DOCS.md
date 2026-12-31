@@ -48,6 +48,33 @@ Setting an option back to `unmanaged` explicitly releases the associated
 configuration with `destroy: false` so existing data is retained.
 A previously provisioned administrator remains a Memos user when released.
 
+### Home Assistant identity (opt-in)
+
+Set `ha_identity: true` in the app Configuration and restart it. Open the
+native Memos sidebar. Supervisor supplies the authenticated HA user ID on
+each ingress request; the gateway never trusts browser-supplied usernames.
+
+Link your existing Memos account once: in the standalone Memos UI, create a
+dedicated personal access token for your own account, then enter the token
+in the native ingress account-link page. The gateway validates the token
+with Memos before storing it. Each HA user links independently; existing
+roles, notes, and permissions remain unchanged. Users without a link
+cannot use the Memos API through ingress. HA admin status never grants Memos
+admin status.
+
+The linked credential is stored only in the app's private `/data/ha-memos-identities.json`
+(mode 0600). HA backups that include app data are sensitive. The browser
+does not receive this token from the gateway after linking. Use a dedicated
+token and revoke it in Memos to disable the link. Memos' logout menu opens
+the HA link management page; unlinking does not revoke the Memos token.
+Signing out of HA ends ingress access. Standalone port 5230 keeps independent
+Memos authentication for agents and recovery.
+
+Keep a working standalone administrator login before removing an OAuth
+provider. Do not disable the provider or delete existing users until
+all intended accounts have linked and been tested. HA identity mode
+does not enable password authentication or automatically provision accounts.
+
 ### Ingress and agent connectivity
 
 The main UI runs under Home Assistant's authenticated ingress path with an

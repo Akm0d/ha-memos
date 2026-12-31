@@ -38,13 +38,13 @@ func TestIngressBlocksNonSupervisorAndSpoofedHeaders(t *testing.T) {
  request.RemoteAddr = "192.0.2.55:30000"
  request.Header.Set("X-Ingress-Path", "/api/hassio_ingress/token")
  response := httptest.NewRecorder()
- ingressHandler().ServeHTTP(response, request)
+ ingressHandler(nil).ServeHTTP(response, request)
  if response.Code != http.StatusForbidden { t.Fatalf("spoofed ingress: %d", response.Code) }
 
  request.RemoteAddr = "172.30.32.2:30000"
  request.Header.Del("X-Ingress-Path")
  response = httptest.NewRecorder()
- ingressHandler().ServeHTTP(response, request)
+ ingressHandler(nil).ServeHTTP(response, request)
  if response.Code != http.StatusBadRequest { t.Fatalf("missing prefix: %d", response.Code) }
 }
 
